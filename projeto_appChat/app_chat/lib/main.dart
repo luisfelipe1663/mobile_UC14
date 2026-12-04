@@ -1,104 +1,74 @@
-//importar a biblioteca do clou firestore(banco de dados em tempo real)
+// Importa a biblioteca do Cloud Firestore (banco de dados em tempo real)
 import 'package:cloud_firestore/cloud_firestore.dart';
-
-//importa o nucleo de inicialização do firebase
+// Importa o núcleo de inicialização do Firebase
 import 'package:firebase_core/firebase_core.dart';
-
-//importar a biblioteca de componentes visuais
+// Importa os componentes visuais do Material Design
 import 'package:flutter/material.dart';
 
-
-//importar as chaves de configurações geradas pelo comando flutterfire com o firebase
-
-//a função tem que ser assincrona (async) para guardar a conexão co o Firebase
+// Importa as chaves de configuração geradas pelo comando flutterfire configure
 import 'firebase_options.dart';
 
-
-//função principal: ponto de entrada onde a execução dp aplicativo começa
-void main() async{
-
-  //garante que o motor grafico do flutter esteja pronto antes de chamar o codigo nativo/nuvem
+// Função principal agora é assíncrona (async) para aguardar a conexão com o Firebase
+void main() async {
+  // Garante que o motor gráfico do Flutter esteja pronto antes de chamar código nativo/nuvem
   WidgetsFlutterBinding.ensureInitialized();
 
-  //inicializa a conexão com o firebase usando as configuraçõs da plataforma atual
-  //(web | android| windows) ou (macos | ios)
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  // Inicializa a conexão com o Firebase usando as configurações da plataforma atual (Web/Android/Windows)
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
-
-  //Inicio o motor do flutter e desenha as widgets raiz da tela
-  runApp(const ChatTurmaApp()); 
+  // Inicia o aplicativo
+  runApp(const ChatTurmaApp());
 }
 
-//Widgets raiz da aplicação (StatelessWidget porque as suas configurações globais não mudam)
 class ChatTurmaApp extends StatelessWidget {
-  //construtor padrão com chave indeticadora opcional(super.key)
   const ChatTurmaApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    //MaterialApp confirma
     return MaterialApp(
-      //titulo do aplicativo
-      title: 'chat da turma',
-
-      //romve a faiza vermelha de DEBUG da tela
+      title: 'Chat da Turma',
       debugShowCheckedModeBanner: false,
-
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
         useMaterial3: true,
       ),
-      //define qual sera a primeira tela ao abrir o aplicativo
       home: const TelaLogin(),
     );
   }
 }
 
-//Tela Login
-//StatefullWidget porque a tela necessita ser gerenciada - "texto digitado pelo usuario"
-
+// ==========================================
+// 1. TELA DE ENTRADA (IDENTIFICAÇÃO SIMPLES)
+// ==========================================
 class TelaLogin extends StatefulWidget {
   const TelaLogin({super.key});
 
   @override
-  //cria a instancia do estado mutavel da tela
   State<TelaLogin> createState() => _TelaLoginState();
 }
 
 class _TelaLoginState extends State<TelaLogin> {
-  //Controlador que captura e manipula o que o usuario digita no campo nome
   final _nomeController = TextEditingController();
 
-  //Método acionado ao clicar o botão 'Entrar na Sala' ou apertar "ENTER"
   void _entrarNoChat() {
-    //Lê o texto digitado e remove espaços em branco no inicio ou/e no fim
     final nome = _nomeController.text.trim();
-
-    //Validação impede que o aluno entre sem digitar um nome
     if (nome.isEmpty) {
-      //Exibe uma barra de aviso temporária
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Por gentileza, digite o seu nome para entrar!'),
+          content: Text('Por favor, digite seu nome para entrar.'),
         ),
       );
-      //interrompe a execução do metodo aqui
       return;
     }
-    //troca a tela atual pela 'TelaChat' (pushReplacement impede voltar para o login pleo botão'voltar')
+
     Navigator.pushReplacement(
       context,
-      //constroi a rota para a proxima tela enviando o nome como parametro
       MaterialPageRoute(builder: (context) => TelaChat(usuarioAtual: nome)),
     );
   }
 
   @override
-  //Meotodo chamado automaticamente quando a tela é 'destruida/fechada'
   void dispose() {
-    //Libera a memoria ocupada pelo controlador de texto (OBS: 'boas praticas -- OBRIGATORIAS')
     _nomeController.dispose();
     super.dispose();
   }
@@ -108,34 +78,29 @@ class _TelaLoginState extends State<TelaLogin> {
     return Scaffold(
       body: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 400),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 const Icon(Icons.forum_rounded, size: 80, color: Colors.indigo),
-
                 const SizedBox(height: 16),
-
                 const Text(
-                  'Chat Turma',
+                  'Chat da Turma',
                   style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
                 ),
-
                 const SizedBox(height: 8),
-
                 const Text(
                   'Digite seu nome para entrar na sala de bate-papo',
-                  style: TextStyle(color: Colors.grey, fontSize: 12),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.grey),
                 ),
-
                 const SizedBox(height: 32),
-
                 TextField(
                   controller: _nomeController,
                   decoration: const InputDecoration(
-                    labelText: 'seu Nome',
+                    labelText: 'Seu nome',
                     prefixIcon: Icon(Icons.person),
                     border: OutlineInputBorder(),
                   ),
@@ -148,7 +113,7 @@ class _TelaLoginState extends State<TelaLogin> {
                   child: ElevatedButton.icon(
                     onPressed: _entrarNoChat,
                     icon: const Icon(Icons.login),
-                    label: const Text('Entrar na sala'),
+                    label: const Text('Entrar na Sala'),
                   ),
                 ),
               ],
@@ -160,73 +125,76 @@ class _TelaLoginState extends State<TelaLogin> {
   }
 }
 
-//Tela de Bate-papo "Tela chat"
+// ==========================================
+// 2. TELA DE BATE-PAPO EM TEMPO REAL (FIRESTORE)
+// ==========================================
 class TelaChat extends StatefulWidget {
-  //Variavel final que recebe e guarda o nome do usuario vindo da "TelaLogin"
   final String usuarioAtual;
 
-  //contrutor exigindo o parametro obrigatorio(required)
-  //usuarioAtual
   const TelaChat({super.key, required this.usuarioAtual});
 
   @override
-  State<StatefulWidget> createState() => _TelaChatState();
+  State<TelaChat> createState() => _TelaChatState();
 }
 
 class _TelaChatState extends State<TelaChat> {
-  //Controlador para o campo de digitação da mensagem no rodapé
   final _mensagemController = TextEditingController();
-  //lista "simulada em memoria contando mapas(chave:valor) para testar o layout antes da integração com "firebase" "
-  final _mensagens = [
-    {
-      'autor': 'Professor',
-      'texto': 'Bem-vindo ao chat de turma TII13 testem o envio de mensagem',
-      'hora': '08-00',
-    },
-    {
-      'autor': 'Emillio',
-      'texto': 'Bom dia pro, a interface esta funcionando',
-      'hora': '08-05',
-    },
-  ];
 
-  //Metodo responsavel por adicionar uma mensagem a lista
-  void _enviarMensagem() {
-    //captura o texto digitado removendo espaçoes nas pontas
+  // Cria uma referência direta para a coleção 'mensagens' no banco de dados Firestore
+  final _colecaoMensagens = FirebaseFirestore.instance.collection('mensagens');
+
+  // CREATE: Método assíncrono que envia a mensagem para a nuvem
+  Future<void> _enviarMensagem() async {
     final texto = _mensagemController.text.trim();
-
-    //se estiver vazio, não faz nada
     if (texto.isEmpty) return;
 
-    //captura o horario atual do sistema operacional(hora e minuto)
-    final agora = TimeOfDay.now();
+    // Limpa o campo imediatamente para dar sensação de rapidez ao usuário
+    _mensagemController.clear();
 
-    //formata para sempre ter 2 digitos (ex: 09:05 em vez de "9:5") usando padLeft
-
-    final horaFormatada =
-        '${agora.hour.toString().padLeft(2, '0')}:${agora.minute.toString().padLeft(2, '0')}';
-
-    //setState avisa o flutter que os dados mudaram e que a tela precisa ser redesenhada
-    setState(() {
-      //adiciona o novo mapa de mensagem ao final da lista
-      _mensagens.add({
-        //widget.usuarioAtual acessa a varialvel definida na classe 'TelaChat' acima
+    try {
+      // Adiciona um novo documento com ID automático dentro da coleção 'mensagens'
+      await _colecaoMensagens.add({
         'autor': widget.usuarioAtual,
         'texto': texto,
-        'hora': horaFormatada,
+        // Usa o relógio oficial do servidor do Google para evitar conflito de horário entre PCs
+        'criadoEm': FieldValue.serverTimestamp(),
       });
-    });
-
-    //Limpar o campo de texto após o envio
-    _mensagemController.clear();
+    } catch (erro) {
+      // Verifica se a tela ainda está aberta antes de mostrar o erro
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Erro ao enviar mensagem: $erro')));
+    }
   }
 
-  //Metodo para desconectar e voltar para a tela de identificação  "TelaLogin"
+  // DELETE: Exclui um documento específico do Firestore pelo seu ID único
+  Future<void> _apagarMensagem(String docId) async {
+    try {
+      await _colecaoMensagens.doc(docId).delete();
+    } catch (erro) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Erro ao apagar: $erro')));
+    }
+  }
+
   void _sair() {
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(builder: (context) => const TelaLogin()),
     );
+  }
+
+  // Converte o objeto Timestamp do Firebase em texto formatado "HH:mm"
+  String _formatarHora(Timestamp? timestamp) {
+    // Enquanto o servidor ainda está gravando o horário, exibe "Enviando..."
+    if (timestamp == null) return 'Enviando...';
+    // Converte o Timestamp da nuvem para o formato DateTime local do dispositivo
+    final data = timestamp.toDate();
+    final hora = data.hour.toString().padLeft(2, '0');
+    final minuto = data.minute.toString().padLeft(2, '0');
+    return '$hora:$minuto';
   }
 
   @override
@@ -242,9 +210,9 @@ class _TelaChatState extends State<TelaChat> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Sala geral', style: TextStyle(fontSize: 18)),
+            const Text('Sala Geral (Ao Vivo)', style: TextStyle(fontSize: 18)),
             Text(
-              'Conectando como ${widget.usuarioAtual}',
+              'Conectado como ${widget.usuarioAtual}',
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.normal,
@@ -262,85 +230,135 @@ class _TelaChatState extends State<TelaChat> {
       ),
       body: Column(
         children: [
+          // READ: StreamBuilder escuta continuamente qualquer alteração no banco de dados
           Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: _mensagens.length,
-              itemBuilder: (context, index) {
-                final msg = _mensagens[index];
-                final ehMinha = msg['autor'] == widget.usuarioAtual;
+            child: StreamBuilder<QuerySnapshot>(
+              // Busca os documentos ordenados da mensagem mais nova para a mais antiga
+              stream: _colecaoMensagens
+                  .orderBy('criadoEm', descending: true)
+                  .snapshots(),
+              builder: (context, snapshot) {
+                // 1. Estado de carregamento inicial
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
 
-                return Align(
-                  alignment: ehMinha
-                      ? Alignment.centerRight
-                      : Alignment.centerLeft,
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    constraints: BoxConstraints(
-                      maxWidth: MediaQuery.of(context).size.width * 0.75,
-                    ),
-                    decoration: BoxDecoration(
-                      color: ehMinha
-                          ? Colors.indigo.shade600
-                          : Colors.grey.shade200,
-                      borderRadius: BorderRadius.only(
-                        topLeft: const Radius.circular(16),
-                        topRight: const Radius.circular(16),
-                        bottomLeft: Radius.circular(ehMinha ? 16 : 0),
-                        bottomRight: Radius.circular(ehMinha ? 0 : 16),
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: ehMinha
-                          ? CrossAxisAlignment.end
-                          : CrossAxisAlignment.start,
-                      children: [
-                        if (!ehMinha)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 4),
-                            child: Text(
-                              msg['autor'] ?? '',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 12,
-                                color: Colors.indigo.shade900,
-                              ),
+                // 2. Tratamento caso ocorra erro de permissão ou rede
+                if (snapshot.hasError) {
+                  return const Center(
+                    child: Text('Erro ao carregar mensagens do servidor.'),
+                  );
+                }
+
+                // 3. Extrai a lista de documentos retornados pelo Firestore
+                final docs = snapshot.data?.docs ?? [];
+
+                // 4. Mensagem amigável quando o banco ainda está vazio
+                if (docs.isEmpty) {
+                  return const Center(
+                    child: Text('Nenhuma mensagem ainda. Seja o primeiro!'),
+                  );
+                }
+
+                // 5. Constrói a lista de balões na tela
+                return ListView.builder(
+                  // reverse: true faz a lista começar de baixo para cima (comportamento padrão de chat)
+                  reverse: true,
+                  padding: const EdgeInsets.all(16),
+                  itemCount: docs.length,
+                  itemBuilder: (context, index) {
+                    // Pega o documento atual
+                    final doc = docs[index];
+                    // Converte os dados do documento em um Mapa (chave: valor)
+                    final dados = doc.data() as Map<String, dynamic>;
+
+                    final autor = dados['autor'] ?? 'Anônimo';
+                    final texto = dados['texto'] ?? '';
+                    final criadoEm = dados['criadoEm'] as Timestamp?;
+                    final ehMinha = autor == widget.usuarioAtual;
+
+                    // GestureDetector detecta toque longo (segurar o clique) para apagar a mensagem
+                    return GestureDetector(
+                      // Só permite apagar se a mensagem pertencer ao usuário atual
+                      onLongPress: ehMinha
+                          ? () => _apagarMensagem(doc.id)
+                          : null,
+                      child: Align(
+                        alignment: ehMinha
+                            ? Alignment.centerRight
+                            : Alignment.centerLeft,
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          constraints: BoxConstraints(
+                            maxWidth: MediaQuery.of(context).size.width * 0.75,
+                          ),
+                          decoration: BoxDecoration(
+                            color: ehMinha
+                                ? Colors.indigo.shade600
+                                : Colors.grey.shade200,
+                            borderRadius: BorderRadius.only(
+                              topLeft: const Radius.circular(16),
+                              topRight: const Radius.circular(16),
+                              bottomLeft: Radius.circular(ehMinha ? 16 : 0),
+                              bottomRight: Radius.circular(ehMinha ? 0 : 16),
                             ),
                           ),
-                        Text(
-                          msg['texto'] ?? '',
-                          style: TextStyle(
-                            color: ehMinha ? Colors.white : Colors.black87,
-                            fontSize: 15,
+                          child: Column(
+                            crossAxisAlignment: ehMinha
+                                ? CrossAxisAlignment.end
+                                : CrossAxisAlignment.start,
+                            children: [
+                              if (!ehMinha)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: Text(
+                                    autor,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                      color: Colors.indigo.shade900,
+                                    ),
+                                  ),
+                                ),
+                              Text(
+                                texto,
+                                style: TextStyle(
+                                  color: ehMinha
+                                      ? Colors.white
+                                      : Colors.black87,
+                                  fontSize: 15,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                _formatarHora(criadoEm),
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: ehMinha
+                                      ? Colors.white70
+                                      : Colors.black54,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-
-                        const SizedBox(height: 4),
-                        Text(
-                          msg['hora'] ?? '',
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: ehMinha ? Colors.white70 : Colors.black54,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                      ),
+                    );
+                  },
                 );
               },
             ),
           ),
 
-          //Barra de digitação do usuario
+          // BARRA INFERIOR DE DIGITAÇÃO
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
               color: Colors.white,
-              //adiciona uma sombra sauve na parte superior da barra para separá-la da lista
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.05),
@@ -349,11 +367,9 @@ class _TelaChatState extends State<TelaChat> {
                 ),
               ],
             ),
-            //SafeArea garante que o campo não fique escondido atrás de barras de navegação do celular
             child: SafeArea(
               child: Row(
                 children: [
-                  //Expanded faz o campo de texto ocupar toda a largura disponivel ao lado do botão
                   Expanded(
                     child: TextField(
                       controller: _mensagemController,
@@ -365,25 +381,21 @@ class _TelaChatState extends State<TelaChat> {
                           horizontal: 16,
                           vertical: 10,
                         ),
-
-                        //Deixa o campo em formato de pilula (bordas arredondadas) e sem linha de contorno
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(24),
                           borderSide: BorderSide.none,
                         ),
                       ),
-
-                      //ENvia a mensagem ao apertar Enter
                       onSubmitted: (_) => _enviarMensagem(),
                     ),
                   ),
-                  //Botão circular azul com icone de avião de papel 'Enviar'
                   const SizedBox(width: 8),
                   CircleAvatar(
                     backgroundColor: Colors.indigo,
                     child: IconButton(
+                      icon: const Icon(Icons.send, color: Colors.white),
                       onPressed: _enviarMensagem,
-                      icon: const Icon(Icons.send, color: Colors.white,)),
+                    ),
                   ),
                 ],
               ),
